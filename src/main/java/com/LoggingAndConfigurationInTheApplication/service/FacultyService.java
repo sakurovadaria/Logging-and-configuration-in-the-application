@@ -7,7 +7,7 @@ public interface FacultyService {
 
     Faculty createFaculty(Faculty faculty);
 
-    Faculty updateFaculty(Faculty faculty);
+    Faculty updateFaculty(Faculty faculty, Long id);
 
     void removeFaculty(Long id);
 }

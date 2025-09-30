@@ -3,6 +3,8 @@ package com.LoggingAndConfigurationInTheApplication.service;
 import com.LoggingAndConfigurationInTheApplication.exception.StudentNotFoundException;
 import com.LoggingAndConfigurationInTheApplication.model.Student;
 import com.LoggingAndConfigurationInTheApplication.repository.StudentRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
@@ -13,30 +15,46 @@ public class StudentServiceImpl implements StudentService {
 
     private final StudentRepository studentRepository;
 
+    private static final Logger logger = LoggerFactory.getLogger(StudentService.class);
+
     public StudentServiceImpl(StudentRepository studentRepository) {
         this.studentRepository = studentRepository;
     }
 
     @Override
     public Student getStudent(Long id) {
+        logger.debug("Was invoked method for get student by id = {}", id);
         return studentRepository.findById(id)
-                .orElseThrow(()-> new StudentNotFoundException("Студент не найден"));
+                .orElseThrow(() -> {
+                    logger.error("There is no student with id = {}", id);
+                    return new StudentNotFoundException("Студент не найден");
+                });
     }
 
     @Override
     public Student createStudent(Student student) {
+        logger.info("Was invoked method for create student");
         return studentRepository.save(student);
     }
 
     @Override
     public Student updateStudent(Long id, Student student) {
+        logger.debug("Was invoked method for update student with id = {}", id);
+
+
         Student existingStudent = studentRepository.findById(id)
-                .orElseThrow(() -> new StudentNotFoundException("Студент не найден"));
+                .orElseThrow(() -> {
+                    logger.error("Cannot update. No student with id = {}", id);
+                    return new StudentNotFoundException("Студент не найден");
+                });
 
         existingStudent.setAge(student.getAge());
         existingStudent.setName(student.getName());
 
-        return studentRepository.save(existingStudent);
+        Student updated = studentRepository.save(existingStudent);
+        logger.info("Student with id = {} was successfully updated", id);
+
+        return updated;
     }
 
 
@@ -51,13 +69,13 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
-    public List<Student> getLastFiveStudents() {
-        return studentRepository.findTop5ByOrderByIdDesc();
-    }
+    public List<Student> getLastFiveStudents() {return studentRepository.findTop5ByOrderByIdDesc();}
 
 
     @Override
     public void removeStudent(Long id) {
+        logger.info("Student with id = {} was remove", id);
+
         studentRepository.deleteById(id);
     }
 

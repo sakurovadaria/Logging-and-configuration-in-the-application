@@ -3,6 +3,8 @@ package com.LoggingAndConfigurationInTheApplication.service;
 import com.LoggingAndConfigurationInTheApplication.exception.FacultyNotFoundException;
 import com.LoggingAndConfigurationInTheApplication.model.Faculty;
 import com.LoggingAndConfigurationInTheApplication.repository.FacultyRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -11,6 +13,8 @@ public class FacultyServiceImpl implements FacultyService{
 
     private final FacultyRepository facultyRepository;
 
+    private static final Logger logger = LoggerFactory.getLogger(FacultyService.class);
+
     public FacultyServiceImpl(FacultyRepository facultyRepository) {
         this.facultyRepository = facultyRepository;
     }
@@ -18,22 +22,45 @@ public class FacultyServiceImpl implements FacultyService{
 
     @Override
     public Faculty getFaculty(Long id) {
+        logger.debug("Was invoked method for get faculty by id = {}", id);
         return facultyRepository.findById(id)
-                .orElseThrow(()-> new FacultyNotFoundException("Факультет не найден"));
+                .orElseThrow(()-> {
+                    logger.error("There is no faculty with id = {}", id);
+
+                       return new FacultyNotFoundException("Факультет не найден");
+                });
     }
 
     @Override
     public Faculty createFaculty(Faculty faculty) {
+        logger.info("Was invoked method for create faculty");
+
         return facultyRepository.save(faculty);
     }
 
     @Override
-    public Faculty updateFaculty(Faculty faculty) {
-        return facultyRepository.save(faculty);
+    public Faculty updateFaculty(Faculty faculty, Long id) {
+        logger.debug("Was invoked method for update faculty");
+
+        Faculty existingFaculty = facultyRepository.findById(id)
+                .orElseThrow(() -> {
+                    logger.error("Cannot update. No faculty with id = {}", id);
+                    return new FacultyNotFoundException("Факультет не найден");
+                });
+
+        existingFaculty.setColor(faculty.getColor());
+        existingFaculty.setName(faculty.getName());
+
+        Faculty updated = facultyRepository.save(existingFaculty);
+        logger.info("Faculty with id = {} was successfully updated", id);
+
+        return updated;
     }
 
     @Override
     public void removeFaculty(Long id) {
+        logger.info("Faculty with id = {} was remove", id);
+
         facultyRepository.deleteById(id);
     }
 }
