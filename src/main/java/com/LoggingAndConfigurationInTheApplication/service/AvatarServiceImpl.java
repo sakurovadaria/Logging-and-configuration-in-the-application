@@ -6,11 +6,12 @@ import com.LoggingAndConfigurationInTheApplication.model.Avatar;
 import com.LoggingAndConfigurationInTheApplication.model.Student;
 import com.LoggingAndConfigurationInTheApplication.repository.AvatarRepository;
 import com.LoggingAndConfigurationInTheApplication.repository.StudentRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,8 @@ public class AvatarServiceImpl implements AvatarService {
 
     private final StudentRepository studentRepository;
 
+    private static final Logger logger = LoggerFactory.getLogger(AvatarService.class);
+
     @Value("${path.to.avatars.folder}")
     private String avatarsDir;
 
@@ -47,32 +50,48 @@ public class AvatarServiceImpl implements AvatarService {
     @Transactional
     @Override
     public void uploadAvatar(Long id, MultipartFile file) throws IOException {
+
+        logger.debug("Was invoked method uploadAvatar for studentId = {}", id);
+
         Student student = studentRepository.findById(id)
-                .orElseThrow(() -> new StudentNotFoundException("Student not found"));
+                .orElseThrow(() -> {
+                    logger.error("Cannot upload avatar. Student with id = {} not found", id);
 
-        String extension = getExtension(file.getOriginalFilename());
-        String fileName = id + "_avatar." + extension;
-        Path filePath = Path.of(avatarsDir, fileName);
+                    return new StudentNotFoundException("Student not found");
+                });
 
-        Files.createDirectories(filePath.getParent());
-        Files.deleteIfExists(filePath);
-        file.transferTo(filePath);
+        try {
+            String extension = getExtension(file.getOriginalFilename());
+            String fileName = id + "_avatar." + extension;
+            Path filePath = Path.of(avatarsDir, fileName);
 
-        Avatar avatar = avatarRepository.findByStudentId(id)
-                .orElseGet(Avatar::new);
+            Files.createDirectories(filePath.getParent());
+            Files.deleteIfExists(filePath);
+            file.transferTo(filePath);
 
-        avatar.setStudent(student);
-        avatar.setFilePath(filePath.toString());
-        avatar.setFileSize(file.getSize());
-        avatar.setMediaType(file.getContentType());
+            Avatar avatar = avatarRepository.findByStudentId(id)
+                    .orElseGet(Avatar::new);
 
-        if (file.getContentType().startsWith("image/")) {
-            avatar.setData(generatePreview(filePath));
-        } else {
-            avatar.setData(Files.readAllBytes(filePath));
+            avatar.setStudent(student);
+            avatar.setFilePath(filePath.toString());
+            avatar.setFileSize(file.getSize());
+            avatar.setMediaType(file.getContentType());
+
+            if (file.getContentType().startsWith("image/")) {
+                avatar.setData(generatePreview(filePath));
+            } else {
+                avatar.setData(Files.readAllBytes(filePath));
+            }
+
+            avatarRepository.save(avatar);
+
+            logger.info("Avatar successfully uploaded for studentId = {}", id);
+
+        } catch (IOException e) {
+            logger.error("Failed to upload avatar for studentId = {}: {}", id, e.getMessage());
+
+            throw e;
         }
-
-        avatarRepository.save(avatar);
     }
 
 
@@ -111,9 +130,13 @@ public class AvatarServiceImpl implements AvatarService {
     }
 
     @Override
-    public Avatar findAvatar(Long studentId) throws AvatarNotFoundException {
+    public Avatar findAvatar(Long studentId) throws AvatarNotFoundException {logger.debug("Was invoked method findAvatar for studentId = {}", studentId);
         return avatarRepository.findByStudentId(studentId)
-                .orElseThrow(() -> new AvatarNotFoundException("Avatar not found for student ID: " + studentId));
+                .orElseThrow(() -> {
+                    logger.error("Avatar not found for studentId = {}", studentId);
+
+                    return new AvatarNotFoundException("Avatar not found for student ID: " + studentId);
+                });
     }
 
     @ExceptionHandler(Exception.class)
@@ -123,7 +146,8 @@ public class AvatarServiceImpl implements AvatarService {
 
     @Override
     public Page<Avatar> getAllAvatars(int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        return avatarRepository.findAll(pageable);
+        logger.debug("Was invoked method getAllAvatars with page = {} and size = {}", page, size);
+
+        return avatarRepository.findAll(PageRequest.of(page, size));
     }
 }

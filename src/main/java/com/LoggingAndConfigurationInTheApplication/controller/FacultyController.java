@@ -35,7 +35,7 @@ public class FacultyController {
     @PutMapping("/{id}")
     public ResponseEntity<Faculty> updateFaculty(@PathVariable Long id, @RequestBody Faculty faculty) {
         faculty.setId(id);
-        Faculty updatedFaculty = facultyService.updateFaculty(faculty);
+        Faculty updatedFaculty = facultyService.updateFaculty(faculty, id);
         if (updatedFaculty == null) {
             return ResponseEntity.notFound().build();
         }
